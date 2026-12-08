@@ -2,6 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "bianzhu151.state.v1";
+  const PUBLIC_APP_URL = "https://xuyuanqcf.github.io/birthday-2k7f/english-word-memory/";
   const DAY = 24 * 60 * 60 * 1000;
   const TEN_MINUTES = 10 * 60 * 1000;
   const MIN_DAILY_TARGET = 1;
@@ -252,6 +253,37 @@
     } catch (error) {
       setBackupStatus(error instanceof Error ? error.message : "迁移码无法识别。");
       showToast("迁移码导入失败");
+    }
+  }
+
+  function runLocalBackupBridge() {
+    const params = new URLSearchParams(location.search);
+    if (params.get("bridge") !== "github") return false;
+    if (!["127.0.0.1", "localhost"].includes(location.hostname)) return false;
+    const wordCount = Object.keys(state.words || {}).length;
+    if (!wordCount) {
+      showToast("旧本地地址没有可迁移的学习记录");
+      return true;
+    }
+    const code = encodeTransferCode(JSON.stringify(makeBackupPayload()));
+    location.replace(`${PUBLIC_APP_URL}#import-backup=${encodeURIComponent(code)}`);
+    return true;
+  }
+
+  function consumeIncomingBackupBridge() {
+    if (!location.hash.startsWith("#import-backup=")) return false;
+    if (location.hostname !== "xuyuanqcf.github.io") return false;
+    try {
+      const code = decodeURIComponent(location.hash.slice("#import-backup=".length));
+      const payload = JSON.parse(decodeTransferCode(code));
+      history.replaceState(null, "", `${location.pathname}#stats`);
+      importBackupPayload(payload);
+      return true;
+    } catch (error) {
+      history.replaceState(null, "", `${location.pathname}#stats`);
+      render();
+      setBackupStatus(error instanceof Error ? error.message : "自动迁移失败。");
+      return true;
     }
   }
 
@@ -1527,7 +1559,9 @@
   console.assert(data.length === 151, `词库应为 151 项，实际 ${data.length}`);
   console.assert(uniqueCount === 151, `词库应无重复，实际唯一项 ${uniqueCount}`);
 
-  render();
+  if (!runLocalBackupBridge() && !consumeIncomingBackupBridge()) {
+    render();
+  }
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     window.addEventListener("load", () => {
