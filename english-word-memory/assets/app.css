@@ -1641,6 +1641,58 @@ h3 {
   color: var(--muted);
 }
 
+.backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.backup-file {
+  cursor: pointer;
+}
+
+.transfer-box {
+  margin-top: 12px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--raised);
+}
+
+.transfer-box label {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.transfer-box textarea {
+  width: 100%;
+  min-height: 108px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--control);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font: 12px/1.5 "Geist", "PingFang SC", sans-serif;
+  resize: vertical;
+}
+
+.backup-status {
+  min-height: 20px;
+  margin: 10px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.backup-status:empty {
+  display: none;
+}
+
+.danger-button {
+  margin-top: 12px;
+}
+
 .review-row {
   display: grid;
   min-height: 64px;

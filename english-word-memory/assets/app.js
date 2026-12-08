@@ -90,6 +90,171 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   }
 
+  function makeBackupPayload() {
+    return {
+      format: "english-word-memory-backup",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      state,
+    };
+  }
+
+  function setBackupStatus(message) {
+    const status = document.querySelector("#backup-status");
+    if (status) status.textContent = message;
+  }
+
+  function encodeTransferCode(text) {
+    const bytes = new TextEncoder().encode(text);
+    let binary = "";
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+    }
+    return btoa(binary);
+  }
+
+  function decodeTransferCode(code) {
+    const binary = atob(code.trim());
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  }
+
+  function extractImportedState(payload) {
+    const candidate = payload?.state?.words ? payload.state : payload;
+    if (!candidate || typeof candidate !== "object" || typeof candidate.words !== "object") {
+      throw new Error("备份中没有可识别的学习记录。");
+    }
+    return {
+      ...candidate,
+      version: 1,
+      words: candidate.words || {},
+      history: Array.isArray(candidate.history) ? candidate.history : [],
+    };
+  }
+
+  function mergeImportedState(currentState, importedState) {
+    const result = {
+      ...defaultState(),
+      words: { ...currentState.words },
+      history: [],
+      plan: { ...currentState.plan },
+      createdAt: Math.min(
+        Number(currentState.createdAt || Date.now()),
+        Number(importedState.createdAt || Date.now()),
+      ),
+    };
+
+    Object.entries(importedState.words || {}).forEach(([word, incoming]) => {
+      if (!incoming || typeof incoming !== "object") return;
+      const existing = result.words[word];
+      if (!existing || Number(incoming.lastSeen || 0) >= Number(existing.lastSeen || 0)) {
+        result.words[word] = incoming;
+      }
+    });
+
+    const seenHistory = new Set();
+    [...(currentState.history || []), ...(importedState.history || [])].forEach((item) => {
+      const key = `${item.word}|${item.rating}|${item.at}`;
+      if (!item.word || seenHistory.has(key)) return;
+      seenHistory.add(key);
+      result.history.push(item);
+    });
+    result.history.sort((left, right) => Number(left.at) - Number(right.at));
+
+    const importedPlanTime = Number(importedState.plan?.updatedAt || 0);
+    const currentPlanTime = Number(currentState.plan?.updatedAt || 0);
+    if (importedPlanTime > currentPlanTime || (currentState.history || []).length === 0) {
+      result.plan = {
+        ...result.plan,
+        ...importedState.plan,
+        dailyTarget: clampDailyTarget(importedState.plan?.dailyTarget),
+      };
+    }
+    return result;
+  }
+
+  function importBackupPayload(payload) {
+    const importedState = extractImportedState(payload);
+    const merged = mergeImportedState(state, importedState);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+    state = loadState();
+    saveState();
+    ui.session = null;
+    ui.revealed = false;
+    render();
+    const wordCount = Object.keys(importedState.words || {}).length;
+    const message = `已合并 ${wordCount} 个词的学习记录，共 ${state.history.length} 次判断。`;
+    setBackupStatus(message);
+    showToast("学习记录导入成功");
+  }
+
+  async function importBackupFile(file) {
+    try {
+      const text = await file.text();
+      importBackupPayload(JSON.parse(text));
+    } catch (error) {
+      setBackupStatus(error instanceof Error ? error.message : "备份文件读取失败。");
+      showToast("学习记录导入失败");
+    }
+  }
+
+  function exportBackupFile() {
+    const payload = makeBackupPayload();
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `英语单词记忆-学习记录-${localDayKey()}.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setBackupStatus(`已导出 ${Object.keys(payload.state.words || {}).length} 个词的学习记录。`);
+  }
+
+  function showTransferCode() {
+    const box = document.querySelector("#transfer-box");
+    const code = document.querySelector("#transfer-code");
+    if (!box || !code) return;
+    box.hidden = false;
+    code.value = encodeTransferCode(JSON.stringify(makeBackupPayload()));
+    code.focus();
+    code.select();
+    setBackupStatus("迁移码已生成。复制后到新网址的学习记录页导入。");
+  }
+
+  async function copyTransferCode() {
+    const code = document.querySelector("#transfer-code");
+    if (!code?.value) {
+      setBackupStatus("请先生成迁移码。");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(code.value);
+    } catch {
+      code.focus();
+      code.select();
+      document.execCommand("copy");
+    }
+    setBackupStatus("迁移码已复制。");
+    showToast("迁移码已复制");
+  }
+
+  function importTransferCode() {
+    const code = document.querySelector("#transfer-code");
+    if (!code?.value.trim()) {
+      setBackupStatus("请先粘贴迁移码。");
+      return;
+    }
+    try {
+      const payload = JSON.parse(decodeTransferCode(code.value));
+      importBackupPayload(payload);
+    } catch (error) {
+      setBackupStatus(error instanceof Error ? error.message : "迁移码无法识别。");
+      showToast("迁移码导入失败");
+    }
+  }
+
   function clampDailyTarget(value) {
     const parsed = Math.round(Number(value));
     const safe = Number.isFinite(parsed) ? parsed : 20;
@@ -940,8 +1105,25 @@
 
       <div class="danger-zone">
         <h2>学习数据</h2>
-        <p>所有进度保存在当前浏览器。换设备或清除网站数据后，进度不会自动迁移。</p>
-        <button class="button button-secondary" data-action="open-reset">清空学习记录</button>
+        <p>本地地址、局域网地址和 GitHub Pages 会被浏览器视为不同网站，学习进度不会自动共享。可在旧地址导出，再到新地址导入。</p>
+        <div class="backup-actions">
+          <button class="button button-secondary" data-action="export-backup">下载备份文件</button>
+          <button class="button button-secondary" data-action="show-transfer">生成迁移码</button>
+          <label class="button button-secondary backup-file">
+            导入备份文件
+            <input id="import-backup" type="file" accept="application/json,.json" hidden>
+          </label>
+        </div>
+        <div class="transfer-box" id="transfer-box" hidden>
+          <label for="transfer-code">迁移码</label>
+          <textarea id="transfer-code" readonly rows="5" placeholder="旧地址生成迁移码后，复制到这里并点击导入。"></textarea>
+          <div class="backup-actions">
+            <button class="button button-primary" data-action="import-transfer">导入这段迁移码</button>
+            <button class="button button-secondary" data-action="copy-transfer">复制迁移码</button>
+          </div>
+        </div>
+        <p class="backup-status" id="backup-status" role="status" aria-live="polite"></p>
+        <button class="button button-secondary danger-button" data-action="open-reset">清空学习记录</button>
       </div>
     `;
   }
@@ -1262,6 +1444,22 @@
       setWordStatus(event.target.closest("[data-word-id]")?.dataset.wordId, event.target.closest("[data-set-status]")?.dataset.setStatus);
       return;
     }
+    if (action === "export-backup") {
+      exportBackupFile();
+      return;
+    }
+    if (action === "show-transfer") {
+      showTransferCode();
+      return;
+    }
+    if (action === "copy-transfer") {
+      copyTransferCode();
+      return;
+    }
+    if (action === "import-transfer") {
+      importTransferCode();
+      return;
+    }
     if (action === "open-reset") {
       confirmDialog.showModal();
     }
@@ -1288,6 +1486,9 @@
     }
     if (event.target.id === "daily-target") {
       setDailyTarget(event.target.value, { rerender: true });
+    }
+    if (event.target.id === "import-backup" && event.target.files?.[0]) {
+      importBackupFile(event.target.files[0]);
     }
   });
 
