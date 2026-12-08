@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>迁移学习记录</title>
+    <style>
+      body { margin: 0; background: #f2f4f7; color: #0a0a0a; font: 16px/1.6 "Geist", "PingFang SC", sans-serif; }
+      main { max-width: 560px; margin: 15vh auto; padding: 28px; border: 1px solid #e2e6ea; border-radius: 8px; background: #fff; }
+      h1 { margin: 0 0 10px; font-size: 22px; }
+      p { margin: 0; color: #606872; }
+      code { color: #174d99; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>正在迁移学习记录</h1>
+      <p id="status">正在读取旧本地地址中的进度，请稍候。</p>
+    </main>
+    <script>
+      const KEY = "bianzhu151.state.v1";
+      const PUBLIC_IMPORT_URL = "https://xuyuanqcf.github.io/birthday-2k7f/english-word-memory/bridge-import.html";
+      const status = document.querySelector("#status");
+
+      function encode(text) {
+        const bytes = new TextEncoder().encode(text);
+        let binary = "";
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+          binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        }
+        return btoa(binary);
+      }
+
+      try {
+        const raw = localStorage.getItem(KEY);
+        const state = raw ? JSON.parse(raw) : null;
+        const count = Object.keys(state?.words || {}).length;
+        if (!count) {
+          status.innerHTML = "旧本地地址中没有找到学习记录。请确认当前打开的是 <code>http://127.0.0.1:8765/</code>。";
+        } else {
+          const payload = {
+            format: "english-word-memory-backup",
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            state,
+          };
+          status.textContent = `找到 ${count} 个词，正在转移到 GitHub 版。`;
+          location.replace(`${PUBLIC_IMPORT_URL}#import-backup=${encodeURIComponent(encode(JSON.stringify(payload)))}`);
+        }
+      } catch (error) {
+        status.textContent = `读取失败：${error.message}`;
+      }
+    </script>
+  </body>
+</html>

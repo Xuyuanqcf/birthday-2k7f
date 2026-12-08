@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>导入学习记录</title>
+    <style>
+      body { margin: 0; background: #f2f4f7; color: #0a0a0a; font: 16px/1.6 "Geist", "PingFang SC", sans-serif; }
+      main { max-width: 560px; margin: 15vh auto; padding: 28px; border: 1px solid #e2e6ea; border-radius: 8px; background: #fff; }
+      h1 { margin: 0 0 10px; font-size: 22px; }
+      p { margin: 0; color: #606872; }
+      a { color: #0a0a0a; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>正在合并学习记录</h1>
+      <p id="status">请稍候。</p>
+    </main>
+    <script>
+      const KEY = "bianzhu151.state.v1";
+      const status = document.querySelector("#status");
+
+      function decode(code) {
+        const binary = atob(code.trim());
+        const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+        return new TextDecoder().decode(bytes);
+      }
+
+      function defaultState() {
+        return {
+          version: 1,
+          words: {},
+          history: [],
+          plan: { dailyTarget: 20, updatedAt: Date.now() },
+          createdAt: Date.now(),
+        };
+      }
+
+      function merge(current, incoming) {
+        const result = {
+          ...defaultState(),
+          words: { ...(current.words || {}) },
+          history: [],
+          plan: { ...defaultState().plan, ...(current.plan || {}) },
+          createdAt: Math.min(Number(current.createdAt || Date.now()), Number(incoming.createdAt || Date.now())),
+        };
+        Object.entries(incoming.words || {}).forEach(([word, record]) => {
+          if (!record || typeof record !== "object") return;
+          const existing = result.words[word];
+          if (!existing || Number(record.lastSeen || 0) >= Number(existing.lastSeen || 0)) {
+            result.words[word] = record;
+          }
+        });
+        const seen = new Set();
+        [...(current.history || []), ...(incoming.history || [])].forEach((item) => {
+          const key = `${item.word}|${item.rating}|${item.at}`;
+          if (!item.word || seen.has(key)) return;
+          seen.add(key);
+          result.history.push(item);
+        });
+        result.history.sort((left, right) => Number(left.at) - Number(right.at));
+        if ((current.history || []).length === 0 || Number(incoming.plan?.updatedAt || 0) > Number(current.plan?.updatedAt || 0)) {
+          result.plan = { ...result.plan, ...(incoming.plan || {}) };
+        }
+        return result;
+      }
+
+      try {
+        if (!location.hash.startsWith("#import-backup=")) throw new Error("迁移码为空。");
+        const code = decodeURIComponent(location.hash.slice("#import-backup=".length));
+        const payload = JSON.parse(decode(code));
+        const incoming = payload.state || payload;
+        if (!incoming || typeof incoming.words !== "object") throw new Error("迁移码中没有学习记录。");
+        const rawCurrent = localStorage.getItem(KEY);
+        const current = rawCurrent ? JSON.parse(rawCurrent) : defaultState();
+        const merged = merge(current, { ...incoming, version: 1, history: Array.isArray(incoming.history) ? incoming.history : [] });
+        localStorage.setItem(KEY, JSON.stringify(merged));
+        const count = Object.keys(incoming.words || {}).length;
+        status.textContent = `已合并 ${count} 个词，正在打开学习记录。`;
+        location.replace("./#stats");
+      } catch (error) {
+        status.textContent = `导入失败：${error.message}`;
+        const link = document.createElement("a");
+        link.href = "./#stats";
+        link.textContent = "返回学习记录";
+        status.append(document.createElement("br"), link);
+      }
+    </script>
+  </body>
+</html>
