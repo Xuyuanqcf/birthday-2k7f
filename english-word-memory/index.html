@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f2f4f7">
+    <meta name="description" content="英语单词记忆：只覆盖本学期期末考试 AWL 与 Off-list 的 151 个核心词。">
+    <title>英语单词记忆</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="assets/app.css">
+    <script defer src="data/lexicon.js"></script>
+    <script defer src="assets/app.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="主导航">
+        <a class="brand" href="#home" aria-label="英语单词记忆首页">
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M5 7.5h9.5c2.8 0 4.5 1.2 5.5 3.1 1-1.9 2.7-3.1 5.5-3.1H27v17h-2.2c-2.3 0-3.7.7-4.8 2.1-1.1-1.4-2.5-2.1-4.8-2.1H5z"></path>
+            <path d="M16 10.6v16"></path>
+            <path class="brand-accent" d="M9 12.5h4M9 16h4M20 12.5h3M20 16h3"></path>
+          </svg>
+          <span>
+            <strong>英语单词记忆</strong>
+            <small>期末核心词</small>
+          </span>
+        </a>
+
+        <div class="scope-switcher">
+          <span class="scope-mark">U1 · U3 · U6</span>
+          <span>AWL + Off-list</span>
+        </div>
+
+        <nav class="side-nav">
+          <a href="#home" data-nav="home">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9.5 10 3l7 6.5V17h-5v-4H8v4H3z"></path></svg>
+            <span>今日学习</span>
+          </a>
+          <a href="#library" data-nav="library">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h5.2c1 0 1.8.6 1.8 1.5v10c0-.9-.8-1.5-1.8-1.5H3zM17 4.5h-5.2c-1 0-1.8.6-1.8 1.5v10c0-.9.8-1.5 1.8-1.5H17z"></path></svg>
+            <span>全词库</span>
+            <span class="nav-count" id="nav-total-count">151</span>
+          </a>
+          <a href="#review" data-nav="review">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.5h12v12H4zM7 8h6M7 11h6M7 14h3"></path></svg>
+            <span>复习队列</span>
+            <span class="nav-count" id="nav-due-count">0</span>
+          </a>
+          <a href="#stats" data-nav="stats">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16V9h3v7zM8.5 16V4h3v12zM14 16v-5h3v5z"></path></svg>
+            <span>学习记录</span>
+          </a>
+        </nav>
+
+        <div class="side-progress">
+          <div class="side-progress-head">
+            <span>总进度</span>
+            <strong id="side-progress-value">0 / 151</strong>
+          </div>
+          <div class="progress-track" aria-hidden="true"><span id="side-progress-bar"></span></div>
+          <p id="side-progress-note">从第一张卡开始。</p>
+        </div>
+      </aside>
+
+      <div class="app-frame">
+        <header class="mobile-header">
+          <a class="mobile-brand" href="#home" aria-label="英语单词记忆首页">
+            <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+              <path d="M5 7.5h9.5c2.8 0 4.5 1.2 5.5 3.1 1-1.9 2.7-3.1 5.5-3.1H27v17h-2.2c-2.3 0-3.7.7-4.8 2.1-1.1-1.4-2.5-2.1-4.8-2.1H5z"></path>
+              <path d="M16 10.6v16"></path>
+              <path class="brand-accent" d="M9 12.5h4M9 16h4M20 12.5h3M20 16h3"></path>
+            </svg>
+            <span>英语单词记忆</span>
+          </a>
+          <span class="mobile-scope">U1 · U3 · U6</span>
+        </header>
+
+        <main id="main" tabindex="-1"></main>
+      </div>
+
+      <nav class="bottom-nav" aria-label="手机主导航">
+        <a href="#home" data-nav="home">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9.5 10 3l7 6.5V17h-5v-4H8v4H3z"></path></svg>
+          <span>今日</span>
+        </a>
+        <a href="#library" data-nav="library">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h5.2c1 0 1.8.6 1.8 1.5v10c0-.9-.8-1.5-1.8-1.5H3zM17 4.5h-5.2c-1 0-1.8.6-1.8 1.5v10c0-.9.8-1.5 1.8-1.5H17z"></path></svg>
+          <span>词库</span>
+        </a>
+        <a href="#review" data-nav="review">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.5h12v12H4zM7 8h6M7 11h6M7 14h3"></path></svg>
+          <span>复习</span>
+        </a>
+        <a href="#stats" data-nav="stats">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16V9h3v7zM8.5 16V4h3v12zM14 16v-5h3v5z"></path></svg>
+          <span>记录</span>
+        </a>
+      </nav>
+    </div>
+
+    <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+      <form method="dialog">
+        <h2 id="confirm-title">清空学习记录？</h2>
+        <p id="confirm-copy">这会删除本浏览器中保存的 151 词学习状态。</p>
+        <div class="dialog-actions">
+          <button class="button button-secondary" value="cancel">取消</button>
+          <button class="button button-danger" id="confirm-action" value="confirm">清空记录</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
