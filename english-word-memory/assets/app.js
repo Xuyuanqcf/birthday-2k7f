@@ -525,6 +525,31 @@
       .replaceAll("'", "&#039;");
   }
 
+  function phoneticsMarkup(entry, { compact = false } = {}) {
+    const groups = [
+      ["英", entry.phonetics?.uk || []],
+      ["美", entry.phonetics?.us || []],
+    ].filter(([, values]) => values.length);
+    if (!groups.length) return "";
+    const ariaLabel = groups
+      .map(([label, values]) => `${label}式音标 ${values.join("，")}`)
+      .join("；");
+    return `
+      <span class="phonetics ${compact ? "phonetics-compact" : ""}" aria-label="${escapeHTML(ariaLabel)}">
+        ${groups
+          .map(
+            ([label, values]) => `
+              <span class="phonetic-group">
+                <span class="phonetic-label">${label}</span>
+                <span class="phonetic-value">${values.map(escapeHTML).join(" · ")}</span>
+              </span>
+            `,
+          )
+          .join("")}
+      </span>
+    `;
+  }
+
   function escapeRegExp(value) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }
@@ -906,6 +931,7 @@
           </div>
           <div class="word-stage ${ui.revealed ? "is-revealed" : ""}">
             <p class="word-display">${escapeHTML(entry.word)}</p>
+            ${phoneticsMarkup(entry)}
             <p class="word-pos">${escapeHTML(entry.pos)}</p>
             ${ui.revealed ? "" : `<p class="recall-copy">先回忆中文含义，再展开词形与教材语境。</p>`}
           </div>
@@ -951,7 +977,7 @@
           <div><span>队列剩余</span><strong class="num">${Math.max(0, queueTotal - queueIndex)} 张</strong></div>
         </div>
         <div class="study-footnote">
-          <p>不播放发音；计划可在主页随时调整，例句以教材语境为准。</p>
+          <p>显示英美音标，不播放发音；计划可在主页随时调整，例句以教材语境为准。</p>
           <button class="text-link" data-action="exit-study">退出本轮</button>
         </div>
       </section>
@@ -994,6 +1020,7 @@
       const matchesSearch =
         !search ||
         item.word.toLowerCase().includes(search) ||
+        [...(item.phonetics?.uk || []), ...(item.phonetics?.us || [])].join(" ").toLowerCase().includes(search) ||
         item.senses.join(" ").includes(search) ||
         item.translation.includes(search);
       const matchesUnit = ui.unit === "all" || item.unit === Number(ui.unit);
@@ -1019,7 +1046,10 @@
             const itemState = wordState(item.word);
             return `
               <button class="word-row" role="listitem" data-open-word="${escapeHTML(item.id)}">
-                <span class="word-main"><strong>${escapeHTML(item.word)}</strong><span>${escapeHTML(item.pos)}</span></span>
+                <span class="word-main word-main-library">
+                  <strong>${escapeHTML(item.word)}</strong>
+                  <span class="word-library-subline">${phoneticsMarkup(item, { compact: true })}<span>${escapeHTML(item.pos)}</span></span>
+                </span>
                 <span class="word-senses">${escapeHTML(item.senses.join("；"))}</span>
                 <span class="word-meta">Unit ${item.unit} · ${entryReadingLabel(item)} · ${item.group}</span>
                 ${statusPill(itemState.status)}
@@ -1118,6 +1148,7 @@
                     <div class="review-row">
                       <button class="review-word" data-open-word="${escapeHTML(item.id)}">
                         <strong>${escapeHTML(item.word)}</strong>
+                        ${phoneticsMarkup(item, { compact: true })}
                         <span>Unit ${item.unit} · ${item.group}</span>
                       </button>
                       <span class="word-senses">${escapeHTML(item.senses.join("；"))}</span>
@@ -1335,6 +1366,7 @@
             <span class="tag">${entry.group}</span>
           </div>
           <p class="detail-word">${escapeHTML(entry.word)}</p>
+          ${phoneticsMarkup(entry)}
           <p class="detail-pos">${escapeHTML(entry.pos)}</p>
           <div class="detail-grid">
             <div>

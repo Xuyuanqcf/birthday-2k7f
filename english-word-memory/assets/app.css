@@ -1058,8 +1058,56 @@ h3 {
   overflow-wrap: anywhere;
 }
 
+.phonetics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+  color: var(--text);
+  font-family: "Charis SIL", "Doulos SIL", "Lucida Sans Unicode", var(--font);
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.phonetic-group {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.phonetic-label {
+  display: inline-flex;
+  min-height: 18px;
+  align-items: center;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  color: #174d99;
+  font-family: var(--font);
+  font-size: 10px;
+  line-height: 1;
+}
+
+.phonetic-value {
+  white-space: nowrap;
+}
+
+.phonetics-compact {
+  gap: 3px 8px;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.phonetics-compact .phonetic-label {
+  min-height: 15px;
+  padding: 0 3px;
+  font-size: 9px;
+}
+
 .word-pos {
-  margin-top: 12px;
+  margin-top: 8px;
   color: var(--muted);
   font-size: 14px;
 }
@@ -1416,6 +1464,39 @@ h3 {
   font-size: 13px;
 }
 
+.word-main-library {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.word-library-subline {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 7px;
+}
+
+.word-main-library .phonetics-compact {
+  margin-top: 0;
+}
+
+.word-main-library .phonetic-group {
+  gap: 3px;
+}
+
+.word-main-library .phonetic-label {
+  color: #174d99;
+  font-size: 9px;
+}
+
+.word-main-library .phonetic-value {
+  overflow: hidden;
+  max-width: 145px;
+  text-overflow: ellipsis;
+}
+
 .word-senses {
   overflow: hidden;
   color: var(--muted);
@@ -1532,7 +1613,12 @@ h3 {
   overflow-wrap: anywhere;
 }
 
+.detail-main > .phonetics {
+  margin-top: 8px;
+}
+
 .detail-pos {
+  margin-top: 7px;
   color: var(--muted);
 }
 
@@ -1770,6 +1856,23 @@ h3 {
 .review-word span,
 .review-time {
   color: var(--muted);
+  font-size: 12px;
+}
+
+.review-word .phonetics-compact {
+  margin: 3px 0 2px;
+}
+
+.review-word .phonetic-group {
+  gap: 3px;
+}
+
+.review-word .phonetic-label {
+  color: #174d99;
+  font-size: 9px;
+}
+
+.review-word .phonetic-value {
   font-size: 12px;
 }
 

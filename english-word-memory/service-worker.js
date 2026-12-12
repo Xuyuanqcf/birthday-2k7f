@@ -1,4 +1,4 @@
-const CACHE_NAME = "english-word-memory-v9";
+const CACHE_NAME = "english-word-memory-v10";
 const APP_SHELL = [
   "./",
   "./index.html",
