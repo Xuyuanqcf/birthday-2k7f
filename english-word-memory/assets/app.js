@@ -3,6 +3,10 @@
 
   const STORAGE_KEY = "bianzhu151.state.v1";
   const PUBLIC_APP_URL = "https://xuyuanqcf.github.io/birthday-2k7f/english-word-memory/";
+  const SYNC_ENDPOINT = "https://htnbdwlcfjrffsoefvqt.supabase.co/rest/v1/progress";
+  const SYNC_PUBLISHABLE_KEY = "sb_publishable_ZafVcVh3OWAb0W8Tgmf_oQ_V7gYSEqS";
+  const SYNC_ACCOUNT = "090325";
+  const SYNC_INTERVAL = 30000;
   const DAY = 24 * 60 * 60 * 1000;
   const TEN_MINUTES = 10 * 60 * 1000;
   const MIN_DAILY_TARGET = 1;
@@ -28,6 +32,8 @@
 
   let state = loadState();
   let toastTimer = 0;
+  let cloudSyncTimer = 0;
+  let cloudSyncInFlight = false;
 
   function defaultState() {
     return {
@@ -37,6 +43,11 @@
       plan: {
         dailyTarget: 20,
         updatedAt: Date.now(),
+      },
+      sync: {
+        account: SYNC_ACCOUNT,
+        enabled: true,
+        lastSyncedAt: null,
       },
       createdAt: Date.now(),
     };
@@ -58,6 +69,11 @@
         ...defaultState().plan,
         ...(saved.plan || {}),
         dailyTarget: clampDailyTarget(saved.plan?.dailyTarget ?? 20),
+      };
+      merged.sync = {
+        ...defaultState().sync,
+        ...(saved.sync || {}),
+        account: saved.sync?.account || SYNC_ACCOUNT,
       };
       Object.entries(merged.words).forEach(([word, itemState]) => {
         if (!itemState || typeof itemState !== "object") return;
@@ -89,6 +105,7 @@
 
   function saveState() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    scheduleCloudSync();
   }
 
   function makeBackupPayload() {
@@ -254,6 +271,120 @@
       setBackupStatus(error instanceof Error ? error.message : "迁移码无法识别。");
       showToast("迁移码导入失败");
     }
+  }
+
+  function setSyncStatus(message) {
+    const status = document.querySelector("#sync-status");
+    if (status) status.textContent = message;
+  }
+
+  function scheduleCloudSync() {
+    if (!state.sync?.enabled || cloudSyncInFlight) return;
+    window.clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = window.setTimeout(() => {
+      syncNow({ silent: true });
+    }, 700);
+  }
+
+  async function syncNow({ silent = false } = {}) {
+    if (!state.sync?.enabled || cloudSyncInFlight) return false;
+    cloudSyncInFlight = true;
+    const fingerprintBefore = JSON.stringify({
+      words: state.words,
+      history: state.history,
+      plan: state.plan,
+    });
+    if (!silent) setSyncStatus("正在同步…");
+    try {
+      const syncHeaders = {
+        apikey: SYNC_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${SYNC_PUBLISHABLE_KEY}`,
+        Accept: "application/json",
+      };
+      const response = await fetch(`${SYNC_ENDPOINT}?id=eq.1&select=id,state,updated_at`, {
+        headers: syncHeaders,
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error(`云端读取失败 (${response.status})`);
+      const remoteRecords = await response.json();
+      const remoteState = Array.isArray(remoteRecords) ? remoteRecords[0]?.state : null;
+      let mergedState = state;
+
+      if (remoteState?.words && typeof remoteState.words === "object") {
+        mergedState = mergeImportedState(state, remoteState);
+      }
+
+      mergedState.sync = {
+        ...defaultState().sync,
+        ...(state.sync || {}),
+        account: SYNC_ACCOUNT,
+        enabled: true,
+        lastSyncedAt: Date.now(),
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(mergedState));
+      state = loadState();
+
+      const push = await fetch(`${SYNC_ENDPOINT}?on_conflict=id`, {
+        method: "POST",
+        headers: {
+          ...syncHeaders,
+          "Content-Type": "application/json",
+          Prefer: "resolution=merge-duplicates,return=minimal",
+        },
+        body: JSON.stringify({
+          id: 1,
+          state,
+          updated_at: new Date().toISOString(),
+        }),
+      });
+      if (!push.ok) throw new Error(`云端保存失败 (${push.status})`);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+      const wordCount = Object.keys(state.words || {}).length;
+      const fingerprintAfter = JSON.stringify({
+        words: state.words,
+        history: state.history,
+        plan: state.plan,
+      });
+      if (fingerprintBefore !== fingerprintAfter) render();
+      setSyncStatus(`账号 ${SYNC_ACCOUNT} 已同步 · ${wordCount} 个词 · ${state.history.length} 次判断`);
+      if (!silent) showToast("学习记录已同步");
+      return true;
+    } catch (error) {
+      setSyncStatus(error instanceof Error ? error.message : "同步失败");
+      if (!silent) showToast("同步失败，请检查网络");
+      return false;
+    } finally {
+      cloudSyncInFlight = false;
+    }
+  }
+
+  function enableSyncAccount(account) {
+    const normalized = String(account || "").trim();
+    if (normalized !== SYNC_ACCOUNT) {
+      setSyncStatus(`当前版本只允许账号 ${SYNC_ACCOUNT}`);
+      return;
+    }
+    state.sync = {
+      ...defaultState().sync,
+      ...(state.sync || {}),
+      account: normalized,
+      enabled: true,
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    syncNow();
+  }
+
+  function disableSyncAccount() {
+    state.sync = {
+      ...defaultState().sync,
+      ...(state.sync || {}),
+      enabled: false,
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    setSyncStatus("自动同步已关闭，本机记录仍会保留。");
+    showToast("自动同步已关闭");
+    render();
   }
 
   function runLocalBackupBridge() {
@@ -1136,7 +1267,27 @@
       </section>
 
       <div class="danger-zone">
-        <h2>学习数据</h2>
+        <h2>账号同步</h2>
+        <div class="sync-panel">
+          <label class="sync-field" for="sync-account">
+            <span>账号</span>
+            <input id="sync-account" type="text" value="${escapeHTML(state.sync.account || SYNC_ACCOUNT)}" autocomplete="username">
+          </label>
+          <p>免密同步，只允许账号 <strong>${SYNC_ACCOUNT}</strong>。手机和电脑登录同一账号后会合并进度。</p>
+          <div class="backup-actions">
+            <button class="button button-primary" data-action="enable-sync">登录并同步</button>
+            <button class="button button-secondary" data-action="sync-now" ${state.sync.enabled ? "" : "disabled"}>立即同步</button>
+            <button class="button button-ghost" data-action="disable-sync" ${state.sync.enabled ? "" : "disabled"}>关闭自动同步</button>
+          </div>
+          <p class="sync-status" id="sync-status">
+            ${
+              state.sync.enabled
+                ? `自动同步已开启${state.sync.lastSyncedAt ? ` · 上次 ${formatDateTime(state.sync.lastSyncedAt)}` : ""}`
+                : "自动同步已关闭，当前只保存在本机。"
+            }
+          </p>
+        </div>
+        <h2>本机备份</h2>
         <p>本地地址、局域网地址和 GitHub Pages 会被浏览器视为不同网站，学习进度不会自动共享。可在旧地址导出，再到新地址导入。</p>
         <div class="backup-actions">
           <button class="button button-secondary" data-action="export-backup">下载备份文件</button>
@@ -1480,6 +1631,18 @@
       exportBackupFile();
       return;
     }
+    if (action === "enable-sync") {
+      enableSyncAccount(document.querySelector("#sync-account")?.value);
+      return;
+    }
+    if (action === "sync-now") {
+      syncNow();
+      return;
+    }
+    if (action === "disable-sync") {
+      disableSyncAccount();
+      return;
+    }
     if (action === "show-transfer") {
       showTransferCode();
       return;
@@ -1561,6 +1724,16 @@
 
   if (!runLocalBackupBridge() && !consumeIncomingBackupBridge()) {
     render();
+  }
+
+  if (state.sync?.enabled) {
+    window.setTimeout(() => syncNow({ silent: true }), 500);
+    window.setInterval(() => {
+      if (document.visibilityState === "visible") syncNow({ silent: true });
+    }, SYNC_INTERVAL);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") syncNow({ silent: true });
+    });
   }
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
